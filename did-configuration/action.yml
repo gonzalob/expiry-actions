@@ -1,0 +1,51 @@
+name: 'Check DID Configuration Expiration'
+description: 'Checks expiration dates of Domain Linkage Credentials inside local or remote DIF did-configuration.json (linked_dids) files and manages GitHub Issues.'
+inputs:
+  source:
+    description: 'Local file path, glob pattern, or HTTP(S) URL (newline-separated for multiple sources).'
+    required: true
+  warn-days:
+    description: 'Number of days before expiration to trigger a WARNING.'
+    required: true
+  critical-days:
+    description: 'Optional number of days before expiration to escalate to CRITICAL.'
+    required: false
+  fail-on:
+    description: 'Minimum status that causes the step to fail: none, expired, critical, or warning.'
+    required: false
+    default: 'none'
+  require-expiration:
+    description: 'Whether to fail if linked_dids entries contain no expiration field.'
+    required: false
+    default: 'true'
+  github-token:
+    description: 'GitHub token with issues:write permission to create, update, and auto-close tracking issues.'
+    required: false
+  issue-label:
+    description: 'Label used to tag and query open tracking issues.'
+    required: false
+    default: 'expiry-warning'
+  issue-title-prefix:
+    description: 'Prefix for GitHub Issue titles.'
+    required: false
+    default: '[expiry]'
+  fetch-timeout-ms:
+    description: 'HTTP fetch timeout in milliseconds for remote URLs.'
+    required: false
+    default: '15000'
+outputs:
+  status:
+    description: 'Overall worst status across all checked sources (OK, WARNING, CRITICAL, EXPIRED).'
+  results-json:
+    description: 'JSON array of per-source evaluation results.'
+  ok-count:
+    description: 'Number of sources with OK status.'
+  warning-count:
+    description: 'Number of sources with WARNING status.'
+  critical-count:
+    description: 'Number of sources with CRITICAL status.'
+  expired-count:
+    description: 'Number of sources with EXPIRED status.'
+runs:
+  using: 'node20'
+  main: 'dist/index.cjs'

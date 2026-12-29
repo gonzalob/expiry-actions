@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Semantic version tag to publish (e.g. v1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Validate version format
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Version must match vX.Y.Z (got: $VERSION)"
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run check
+
+      - name: Create release commit and tags with built dist/
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout --detach
+          git add -f security-txt/dist/index.cjs pgp-key/dist/index.cjs verifiable-credential/dist/index.cjs did-configuration/dist/index.cjs
+          git commit -m "chore(release): $VERSION"
+
+          git tag -a "$VERSION" -m "Release $VERSION"
+          git push origin "$VERSION"
+
+          MAJOR_TAG="${VERSION%%.*}"
+          git tag -f -a "$MAJOR_TAG" -m "Release $MAJOR_TAG ($VERSION)"
+          git push -f origin "$MAJOR_TAG"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release create "$VERSION" --generate-notes

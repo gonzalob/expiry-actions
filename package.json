@@ -1,0 +1,29 @@
+{
+  "name": "expiry-actions",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reusable GitHub Actions to monitor expiration dates of security.txt, PGP keys, and W3C Verifiable Credentials",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm run build && npm test"
+  },
+  "dependencies": {
+    "@actions/core": "^1.11.1",
+    "@actions/github": "^6.0.1",
+    "@actions/glob": "^0.5.0",
+    "openpgp": "^6.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "esbuild": "^0.25.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
