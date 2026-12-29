@@ -1,6 +1,6 @@
 import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import * as glob from '@actions/glob';
+import { glob } from 'tinyglobby';
 import type { ResolvedSource } from './types.js';
 
 const GLOB_PATTERN_RE = /[*?[\]{}]/;
@@ -51,9 +51,14 @@ export async function resolveSources(
     }
 
     if (GLOB_PATTERN_RE.test(entry)) {
-      const pattern = path.isAbsolute(entry) ? entry : path.resolve(cwd, entry);
-      const globber = await glob.create(pattern, { followSymbolicLinks: true });
-      const matches = (await globber.glob()).sort();
+      const matches = (
+        await glob(entry, {
+          cwd,
+          absolute: true,
+          onlyFiles: true,
+          followSymbolicLinks: true,
+        })
+      ).sort();
       if (matches.length === 0) {
         throw new Error(`Source glob pattern matched 0 files: ${entry}`);
       }
