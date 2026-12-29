@@ -1,4 +1,5 @@
-import type { SourceResult } from './types.js';
+import { STATUS_RANK } from './evaluate.js';
+import type { SourceResult, Status } from './types.js';
 
 export interface GitHubIssue {
   number: number;
@@ -104,6 +105,35 @@ export function buildIssueBody(
   ].join('\n');
 }
 
+function buildEscalationComment(
+  result: SourceResult,
+  previousStatus: Status,
+): string {
+  const rows = result.items.map((item) => {
+    const expires = item.expiresAt ?? 'No expiration';
+    const days = item.daysRemaining === null ? '—' : `${item.daysRemaining}d`;
+    return `| ${escapePipes(item.label)} | \`${item.status}\` | ${expires} | ${days} |`;
+  });
+
+  return [
+    `Severity escalated from \`${previousStatus}\` to \`${result.status}\` for **\`${result.source}\`**.`,
+    '',
+    '| Item | Status | Expires At (UTC) | Days Remaining |',
+    '| --- | --- | --- | --- |',
+    ...rows,
+  ].join('\n');
+}
+
+const BODY_STATUS_RE = /-\s+\*\*Status:\*\*\s+`(OK|WARNING|CRITICAL|EXPIRED)`/;
+
+export function extractStatusFromIssueBody(body?: string | null): Status | null {
+  if (!body) {
+    return null;
+  }
+  const match = body.match(BODY_STATUS_RE);
+  return (match?.[1] as Status | undefined) ?? null;
+}
+
 function buildCloseComment(result: SourceResult): string {
   const rows = result.items.map((item) => {
     const expires = item.expiresAt ?? 'No expiration';
@@ -187,6 +217,11 @@ export async function syncGitHubIssues(options: SyncIssuesOptions): Promise<Sync
             issueNumber: existing.number,
           });
         } else {
+          const previousStatus = extractStatusFromIssueBody(existing.body);
+          const escalated =
+            previousStatus !== null &&
+            STATUS_RANK[result.status] > STATUS_RANK[previousStatus];
+
           await options.client.updateIssue({
             owner: options.owner,
             repo: options.repo,
@@ -194,6 +229,16 @@ export async function syncGitHubIssues(options: SyncIssuesOptions): Promise<Sync
             title,
             body,
           });
+
+          if (escalated && previousStatus !== null) {
+            await options.client.createComment({
+              owner: options.owner,
+              repo: options.repo,
+              issueNumber: existing.number,
+              body: buildEscalationComment(result, previousStatus),
+            });
+          }
+
           actions.push({
             source: result.source,
             ...(issueKey ? { issueKey } : {}),

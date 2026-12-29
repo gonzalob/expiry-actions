@@ -105,6 +105,65 @@ describe('syncGitHubIssues', () => {
     expect(clientUpdated.updateIssue).toHaveBeenCalledWith(
       expect.objectContaining({ issueNumber: 7 }),
     );
+    expect(clientUpdated.createComment).not.toHaveBeenCalled();
+  });
+
+  it('posts an escalation comment when severity increases (WARNING -> CRITICAL/EXPIRED, CRITICAL -> EXPIRED)', async () => {
+    const warning = makeResult('WARNING', 10);
+    const existingWarning: GitHubIssue = {
+      number: 15,
+      title: buildIssueTitle('[expiry]', warning),
+      body: buildIssueBody(warning, { warnDays: 30, criticalDays: 7 }),
+    };
+
+    const clientCritical = createMockClient();
+    const escalatedToCritical = await syncGitHubIssues({
+      client: clientCritical,
+      owner: 'org',
+      repo: 'app',
+      label: 'expiry-warning',
+      titlePrefix: '[expiry]',
+      warnDays: 30,
+      criticalDays: 7,
+      results: [makeResult('CRITICAL', 5)],
+      openIssues: [existingWarning],
+    });
+    expect(escalatedToCritical[0]?.action).toBe('updated');
+    expect(clientCritical.updateIssue).toHaveBeenCalledWith(
+      expect.objectContaining({ issueNumber: 15 }),
+    );
+    expect(clientCritical.createComment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        issueNumber: 15,
+        body: expect.stringContaining('Severity escalated from `WARNING` to `CRITICAL`'),
+      }),
+    );
+
+    const critical = makeResult('CRITICAL', 5);
+    const existingCritical: GitHubIssue = {
+      number: 15,
+      title: buildIssueTitle('[expiry]', critical),
+      body: buildIssueBody(critical, { warnDays: 30, criticalDays: 7 }),
+    };
+
+    const clientExpired = createMockClient();
+    await syncGitHubIssues({
+      client: clientExpired,
+      owner: 'org',
+      repo: 'app',
+      label: 'expiry-warning',
+      titlePrefix: '[expiry]',
+      warnDays: 30,
+      criticalDays: 7,
+      results: [makeResult('EXPIRED', -1)],
+      openIssues: [existingCritical],
+    });
+    expect(clientExpired.createComment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        issueNumber: 15,
+        body: expect.stringContaining('Severity escalated from `CRITICAL` to `EXPIRED`'),
+      }),
+    );
   });
 
   it('closes an open issue with a comment when artifact becomes OK', async () => {

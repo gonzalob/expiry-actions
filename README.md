@@ -35,7 +35,10 @@ When `github-token` is provided (requiring `issues: write` permission):
 
 1. Queries **only open issues** tagged with `issue-label` (default: `expiry-warning`).
 2. Matches each tracked artifact via an HTML comment marker in the issue body.
-3. **Approaching expiration (`WARNING` / `CRITICAL` / `EXPIRED`)**: creates a new issue if none is open, or updates the open issue as days remaining change.
+3. **Approaching expiration (`WARNING` / `CRITICAL` / `EXPIRED`)**:
+   - Creates a new issue if none is open.
+   - If an issue is already open at the **same severity**, edits the body/table silently (no comment spam as days tick down).
+   - If severity **escalates** (`WARNING → CRITICAL/EXPIRED`, `CRITICAL → EXPIRED`), updates the issue **and posts an escalation comment** to trigger GitHub notifications.
 4. **Renewed (`OK`)**: posts a closing comment with the new expiration date and closes the issue (`completed`).
 5. **Next expiration cycle**: because closed issues are never reopened, a future renewal cycle opens a clean new issue instead of accumulating years of history in one thread.
 
